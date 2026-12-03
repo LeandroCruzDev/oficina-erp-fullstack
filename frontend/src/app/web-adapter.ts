@@ -52,6 +52,48 @@ function deleteLocalItem(key: string, id: number) {
   localStorage.setItem(key, JSON.stringify(list));
 }
 
+function imprimirHtmlIsolado(html: string, nomeArquivo?: string): Promise<void> {
+  return new Promise((resolve) => {
+    const tituloOriginal = document.title;
+    if (nomeArquivo) {
+      document.title = nomeArquivo.replace(/\.pdf$/i, '');
+    }
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.style.visibility = 'hidden';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow?.document;
+    if (!doc || !iframe.contentWindow) {
+      document.title = tituloOriginal;
+      iframe.remove();
+      resolve();
+      return;
+    }
+
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    setTimeout(() => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } finally {
+        document.title = tituloOriginal;
+        setTimeout(() => iframe.remove(), 500);
+        resolve();
+      }
+    }, 300);
+  });
+}
+
 if (!(window as any).electronAPI) {
   (window as any).electronAPI = {
     // --- CLIENTES (Spring Boot /api/v1/clientes) ---
@@ -192,14 +234,46 @@ if (!(window as any).electronAPI) {
       return { success: true };
     },
 
-    async listarDocumentosCliente() {
-      return { success: true, documentos: [] };
+    // --- IMPRESSÃO PDF ISOLADA E HISTÓRICO DE DOCUMENTOS ---
+    async printPDF(payload: any) {
+      try {
+        if (!payload?.html) {
+          return { success: false, error: 'Conteúdo HTML do documento não informado.' };
+        }
+
+        const nomeArquivo = payload.nomeArquivo || `Documento_${Date.now()}.pdf`;
+        saveLocalItem('erp_documentos', {
+          nome: nomeArquivo,
+          caminho: nomeArquivo,
+          cliente: payload.cliente || '',
+          tipo: payload.servico || 'Documento',
+          data: new Date().toLocaleDateString('pt-BR'),
+          html: payload.html,
+        });
+
+        await imprimirHtmlIsolado(payload.html, nomeArquivo);
+        return { success: true, path: nomeArquivo };
+      } catch (e: any) {
+        return { success: false, error: e.message || 'Falha ao preparar impressão.' };
+      }
     },
-    async abrirDocumento() {
-      return { success: false, message: 'Disponível apenas no aplicativo Desktop.' };
+
+    async listarDocumentosCliente(clienteNome: string) {
+      const termo = (clienteNome || '').toLowerCase().trim();
+      const documentos = getLocalList('erp_documentos').filter(
+        (d: any) => !termo || d.cliente?.toLowerCase().includes(termo)
+      );
+      return { success: true, documentos };
     },
-    async printPDF() {
-      window.print();
+
+    async abrirDocumento(caminho: string) {
+      const doc = getLocalList('erp_documentos').find(
+        (d: any) => d.caminho === caminho || d.nome === caminho
+      );
+      if (!doc?.html) {
+        return { success: false, message: 'Documento não encontrado no histórico local.' };
+      }
+      await imprimirHtmlIsolado(doc.html, doc.nome);
       return { success: true };
     },
   };
