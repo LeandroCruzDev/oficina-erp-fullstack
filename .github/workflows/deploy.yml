@@ -1,0 +1,24 @@
+name: Deploy CD - VPS Ubuntu
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Publicar na VPS via SSH
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Executar atualização na VPS
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          script: |
+            cd /opt/oficina-erp
+            git pull origin main
+            docker compose up -d --build
