@@ -38,7 +38,7 @@
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/oficina_erp_db?useSSL=false&serverTimezone=America/Sao_Paulo&allowPublicKeyRetrieval=true
       SPRING_DATA_REDIS_HOST: redis
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
 volumes:
   mysql_data:
