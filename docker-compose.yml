@@ -1,4 +1,4 @@
-﻿services:
+services:
   mysql:
     image: mysql:8.0
     container_name: oficina-mysql
@@ -39,6 +39,17 @@
       SPRING_DATA_REDIS_HOST: redis
     ports:
       - "127.0.0.1:8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: oficina-frontend
+    restart: always
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:4200:80"
 
 volumes:
   mysql_data:
